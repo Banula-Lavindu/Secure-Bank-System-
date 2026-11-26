@@ -1,38 +1,42 @@
 import axios from 'axios';
 
-// Create axios instance with default config
+// Create axios instance with base configuration
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
+  timeout: 10000,
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+  },
 });
 
-// Request interceptor for adding auth token
+// Request interceptor to add auth token
 api.interceptors.request.use(
-  config => {
+  (config) => {
     const token = localStorage.getItem('authToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
-  error => Promise.reject(error)
+  (error) => {
+    return Promise.reject(error);
+  }
 );
 
-// Response interceptor for handling common errors
+// Response interceptor to handle auth errors
 api.interceptors.response.use(
-  response => response, // Return the full response object, not just data
-  error => {
-    // Handle session expiration
+  (response) => {
+    return response;
+  },
+  (error) => {
+    // Handle authentication errors
     if (error.response && error.response.status === 401) {
-      // Clear stored auth data
+      // Clear invalid token
       localStorage.removeItem('authToken');
       localStorage.removeItem('userData');
       
-      // Redirect to session expired page if not already there
-      if (window.location.pathname !== '/session-expired' && 
-          window.location.pathname !== '/login') {
+      // Redirect to login if not already there
+      if (window.location.pathname !== '/login' && window.location.pathname !== '/session-expired') {
         window.location.href = '/session-expired';
       }
     }

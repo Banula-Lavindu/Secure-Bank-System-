@@ -155,19 +155,67 @@ const transactionService = {
    */
   exportTransactions: async (filters = {}, format = 'csv') => {
     try {
-      const params = new URLSearchParams({ ...filters, format });
+      console.log('Attempting to export with filters:', filters);
       
-      // Use blob response type for file downloads
-      const response = await api.get('/transactions/export/', { 
+      // Check if user is authenticated
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        throw new Error('Authentication required. Please log in again.');
+      }
+      
+      const params = new URLSearchParams();
+      params.append('format', format);
+      
+      // Map frontend filter names to backend names
+      if (filters.dateFrom) params.append('start_date', filters.dateFrom);
+      if (filters.dateTo) params.append('end_date', filters.dateTo);
+      if (filters.type && filters.type !== 'all') params.append('type', filters.type);
+      if (filters.minAmount) params.append('min_amount', filters.minAmount);
+      if (filters.maxAmount) params.append('max_amount', filters.maxAmount);
+      
+      console.log('Export URL:', `/transactions/export/?${params.toString()}`);
+      console.log('Auth token present:', !!token);
+      
+      const response = await api.get('/transactions/export/', {
         params,
-        responseType: 'blob' 
+        responseType: 'blob',
+        headers: {
+          'Authorization': `Bearer ${token}` // Explicitly set the token
+        }
       });
-      
+
+      console.log('Export response:', response);
+
       return response.data;
     } catch (error) {
+      console.error('Export error details:', error);
+      console.error('Error response:', error.response);
+      
+      // Handle authentication errors specifically
+      if (error.response && error.response.status === 401) {
+        throw { message: 'Authentication required. Please log in again.' };
+      }
+      
       throw error.response?.data || { message: 'Failed to export transactions' };
     }
-  }
+  },
+
+  /**
+   * Download transaction receipt PDF
+   * @param {string} transactionId
+   * @returns {Promise<Blob>}
+   */
+  downloadReceipt: async (transactionId) => {
+    try {
+      const response = await api.get(
+        `/transactions/${transactionId}/receipt/`,
+        { responseType: 'blob' }
+      );
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || { message: 'Failed to download receipt' };
+    }
+  },
 };
 
 export default transactionService;

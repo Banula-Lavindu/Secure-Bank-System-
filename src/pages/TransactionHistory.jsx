@@ -252,6 +252,14 @@ const TransactionHistory = () => {
   const handleExport = async (format = 'csv') => {
     try {
       setLoading(true);
+      setError(null);
+      
+      // Check authentication before attempting export
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        setError('You need to be logged in to export transactions.');
+        return;
+      }
       
       // Create filter object from current filters
       const filters = {};
@@ -280,7 +288,17 @@ const TransactionHistory = () => {
       document.body.removeChild(a);
     } catch (err) {
       console.error('Export error:', err);
-      setError('Failed to export transactions.');
+      
+      // Handle specific error types
+      if (err.message && err.message.includes('Authentication required')) {
+        setError('Session expired. Please log in again.');
+        // Optionally redirect to login
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 2000);
+      } else {
+        setError(err.message || 'Failed to export transactions.');
+      }
     } finally {
       setLoading(false);
     }
@@ -295,6 +313,28 @@ const TransactionHistory = () => {
     setDialogOpen(false);
   };
   
+  // Replace getTransactionDetails call with downloadReceipt
+  const handleDownloadReceipt = async (id) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const blob = await transactionService.downloadReceipt(id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `receipt_${id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      console.error('Error downloading receipt:', err);
+      setError('Failed to download receipt.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Calculate if any filters are active
   const isFiltered = dateFrom || dateTo || typeFilter !== 'all' || categoryFilter !== 'all' || amountMin || amountMax;
   
@@ -362,6 +402,15 @@ const TransactionHistory = () => {
               disabled={loading}
             >
               Export CSV
+            </Button>
+            <Button
+              variant="outlined"
+              color="secondary"
+              startIcon={<GetAppIcon />}
+              onClick={() => handleExport('pdf')}
+              disabled={loading}
+            >
+              Export PDF
             </Button>
           </Box>
         </Box>
@@ -698,17 +747,10 @@ const TransactionHistory = () => {
           
           <DialogActions>
             <Button onClick={handleCloseDialog}>Close</Button>
-            <Button 
-              variant="outlined" 
+            <Button
+              variant="outlined"
               startIcon={<GetAppIcon />}
-              onClick={async () => {
-                try {
-                  await transactionService.getTransactionDetails(selectedTransaction.id);
-                  // Handle receipt download
-                } catch (error) {
-                  console.error("Error downloading receipt:", error);
-                }
-              }}
+              onClick={() => handleDownloadReceipt(selectedTransaction.id)}
             >
               Download Receipt
             </Button>
